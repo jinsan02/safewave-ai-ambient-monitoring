@@ -6,9 +6,9 @@ WiFi CSI·음향 등 여러 신호를 모아 독거인 안전 경보로 연결�
 
 SafeWave 캡스톤 팀
 
-| [노진산](https://github.com/jinsan02) |
-|---|
-| M5 판단 모듈·전문가 모델 출력 통합 |
+| [노진산](https://github.com/jinsan02) | [김태연](https://github.com/composedly13) | [소민섭](https://github.com/sominseob) | [이대경](https://github.com/Ldg48) |
+|---|---|---|---|
+| M5 판단·모델 통합 | M1·M2 센싱 모델 | M3 환경음 통합 | M4 음성 인식 |
 
 ## 2. 프로젝트 개요
 
@@ -20,7 +20,7 @@ SafeWave 캡스톤 팀
 
 ## 3. 기술 스택
 
-![Python](https://img.shields.io/badge/Python-34465A?style=flat-square) ![Redis](https://img.shields.io/badge/Redis-34465A?style=flat-square) ![MQTT](https://img.shields.io/badge/MQTT-34465A?style=flat-square) ![Docker](https://img.shields.io/badge/Docker-34465A?style=flat-square)
+<img src="https://raw.githubusercontent.com/tandpfun/skill-icons/main/icons/Python-Dark.svg" height="28" alt=""> **Python** <img src="https://raw.githubusercontent.com/tandpfun/skill-icons/main/icons/Redis-Dark.svg" height="28" alt=""> **Redis** <img src="https://cdn.simpleicons.org/mqtt" height="28" alt=""> **MQTT** <img src="https://raw.githubusercontent.com/tandpfun/skill-icons/main/icons/Docker.svg" height="28" alt=""> **Docker**
 
 ## 4. WBS
 
@@ -47,7 +47,7 @@ flowchart LR
 
 ## 7. 주요 프로시저
 
-![시스템 구성](https://raw.githubusercontent.com/jinsan02/safewave-ai-ambient-monitoring/93ba1c93bf9a2528a51bd1bb067fa6ce628a7d3a/docs/img/architecture.svg)
+![시스템 구성](docs/img/architecture-readme.png)
 
 [Wiki · 기능 하나의 데이터 흐름](https://github.com/jinsan02/safewave-ai-ambient-monitoring/wiki/Portfolio-Guide#데이터-흐름)
 
@@ -55,7 +55,7 @@ flowchart LR
 
 팀이 개발한 센싱·추론·알림 프로토타입입니다. 최신 통합 코드와 검증표는 develop에서 확인합니다. 실거주 환경에서의 낙상 정확도는 확인하지 않았습니다.
 
-![전문가 출력 이후 경보가 전달되는 위치를 보여 줍니다.](https://raw.githubusercontent.com/jinsan02/safewave-ai-ambient-monitoring/93ba1c93bf9a2528a51bd1bb067fa6ce628a7d3a/docs/img/alert_flow.svg)
+![전문가 출력 이후 경보가 전달되는 위치를 보여 줍니다.](docs/img/alert_flow-readme.png)
 
 전문가 출력 이후 경보가 전달되는 위치를 보여 줍니다.
 
