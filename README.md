@@ -10,7 +10,7 @@ SafeWave 캡스톤 팀(4명)
 
 | [노진산](https://github.com/jinsan02) | [김태연](https://github.com/composedly13) | [소민섭](https://github.com/sominseob) | [이대경](https://github.com/Ldg48) |
 |---|---|---|---|
-| 시스템 통합·M5 판단·경보 흐름 | M1 낙상(N_pose 보드 추론)·M2 | M3 환경음 | M4 한국어 음성 인식 |
+| 시스템 통합·M5 판단·경보 흐름 | M1 낙상(N_pose 보드 추론) | M3 환경음 | M4 한국어 음성 인식 |
 
 노진산이 맡은 범위는 Compose 스택, Redis·MQTT·API 연동, M1~M5 오케스트레이션, Qwen 백엔드와 규칙 게이트, 경보(Phase 2) 흐름, RPi5 스레드 조정, 테스트와 검증 기록입니다. 센싱 모델(M1·M3·M4)의 학습과 정확도는 각 담당 팀원의 결과이며, 이 저장소는 그 모델을 받아 연결한 부분입니다. 범위는 [CONTRIBUTIONS.md](https://github.com/jinsan02/safewave-ai-ambient-monitoring/blob/e3750cd/CONTRIBUTIONS.md)를 따릅니다.
 
