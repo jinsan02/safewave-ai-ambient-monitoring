@@ -9,7 +9,10 @@ import os
 import numpy as np
 import onnxruntime as ort
 
-from utils import get_ort_providers
+from utils import get_ort_providers, get_session_opts
+
+# 인계 README(handoff/m1-m2-20260916) 권고값 — 빈 방 발화 대비 우도비 기준
+FALL_THRESHOLD = float(os.getenv("M1_FALL_THRESHOLD", "0.80"))
 
 
 class WifiPoseModel:
@@ -21,20 +24,27 @@ class WifiPoseModel:
             self.effective_model_path = os.path.join(self.model_path, "m1_wifi_pose.onnx")
 
         if os.path.exists(self.effective_model_path):
-            self.session = ort.InferenceSession(self.effective_model_path, providers=get_ort_providers())
+            self.session = ort.InferenceSession(
+                self.effective_model_path,
+                providers=get_ort_providers(),
+                sess_options=get_session_opts(),
+            )
 
     def _preprocess(self, sensor_data):
         data = np.asarray(sensor_data, dtype=np.float32)
         if data.ndim == 4:
             return data
-
+        if self.session is not None:
+            _, _, n_ch, n_t = self.session.get_inputs()[0].shape
+        else:
+            n_ch, n_t = 192, 100
         flat = data.reshape(-1)
-        target = 192 * 100
+        target = n_ch * n_t
         if flat.size < target:
             flat = np.pad(flat, (0, target - flat.size), mode="constant")
         else:
             flat = flat[:target]
-        return flat.reshape(1, 1, 192, 100)
+        return flat.reshape(1, 1, n_ch, n_t)
 
     def _infer_onnx(self, data):
         input_name = self.session.get_inputs()[0].name
@@ -48,12 +58,12 @@ class WifiPoseModel:
         else:
             score = float(output_arr.reshape(-1)[0])
         score = float(np.clip(score, 0.0, 1.0))
-        return {"fall_score": score, "fall_detected": score >= 0.7}
+        return {"fall_score": score, "fall_detected": score >= FALL_THRESHOLD, "infer_source": "onnx", "infer_confidence": 0.75}
 
     def _infer_fallback(self, data):
         variance = float(np.var(data))
         score = float(np.clip(variance * 10.0, 0.0, 1.0))
-        return {"fall_score": score, "fall_detected": score >= 0.7}
+        return {"fall_score": score, "fall_detected": score >= FALL_THRESHOLD, "infer_source": "heuristic", "infer_confidence": 0.40}
 
     def infer(self, sensor_data):
         data = self._preprocess(sensor_data)

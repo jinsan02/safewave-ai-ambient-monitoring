@@ -34,7 +34,39 @@
     .mic-input { background:#252838; border:1px solid #30354a; color:#e0e0e0; border-radius:8px; padding:8px 10px; min-width:220px; }
     .mic-btn { background:#2e3550; color:#fff; border:0; border-radius:8px; padding:8px 12px; cursor:pointer; }
     .mic-btn:disabled { opacity:0.5; cursor:not-allowed; }
+    .mic-btn.emergency-test { background:#8b2733; }
     .mic-hint { font-size:12px; color:#9aa3b2; margin-top:8px; }
+    .model-toggle-panel { background:#1e2130; border-radius:12px; padding:14px; margin-bottom:14px; }
+    .model-toggle-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .model-toggle { display:flex; align-items:center; gap:6px; background:#252838; border:1px solid #30354a;
+                    border-radius:8px; padding:8px 12px; cursor:pointer; user-select:none; font-size:13px; color:#e0e0e0; }
+    .model-toggle input { accent-color:#69f0ae; cursor:pointer; }
+    .model-toggle.off { opacity:0.5; border-color:#5a3030; }
+    .model-dim { opacity:0.35; }
+    .app-panel { background:#1e2130; border-radius:12px; padding:14px; margin-bottom:14px; }
+    .app-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .app-status { display:inline-block; min-width:54px; text-align:center; padding:5px 10px; border-radius:20px;
+                  font-size:12px; font-weight:bold; background:#5a3030; color:#ffd8d8; }
+    .app-status.on { background:#1f5a3d; color:#b9ffd7; }
+    .app-detail { font-size:13px; color:#b8c0cc; flex:1; min-width:180px; }
+    .res-panel { background:#1e2130; border-radius:12px; padding:14px; margin-bottom:14px; }
+    .res-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; }
+    .res-box { background:#252838; border-radius:8px; padding:10px 12px; }
+    .res-val { font-size:20px; font-weight:bold; }
+    .res-sub { font-size:11px; color:#9aa3b2; margin-top:2px; }
+    .res-bar { height:5px; background:#2a2d3a; border-radius:3px; margin-top:6px; overflow:hidden; }
+    .res-fill { height:100%; width:0; background:#69f0ae; transition: width 0.4s; }
+    .res-cores { display:flex; gap:3px; margin-top:6px; height:22px; align-items:flex-end; }
+    .res-core { flex:1; background:#4fc3f7; border-radius:2px 2px 0 0; min-height:2px; transition: height 0.4s; }
+    .node-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+    .node-box { background:#252838; border-radius:8px; padding:10px 12px; border-top:3px solid #5a3030; }
+    .node-box.online { border-top-color:#69f0ae; }
+    .node-box.warn { border-top-color:#ffb300; }
+    .node-box.offline { opacity:0.45; }
+    .node-head { display:flex; justify-content:space-between; font-size:12px; color:#9aa3b2; margin-bottom:4px; }
+    .node-rate { font-size:20px; font-weight:bold; }
+    .node-kv { font-size:11px; color:#9aa3b2; line-height:1.5; }
+    .node-kv b { color:#e0e0e0; font-weight:600; }
     .chart-panel { background: #1e2130; border-radius: 12px; padding: 14px; margin-bottom: 14px; overflow: hidden; flex-shrink: 0; }
     .chart-title { color:#9aa3b2; font-size:12px; margin-bottom:8px; }
     .chart-wrap { position: relative; height: 220px; }
@@ -45,7 +77,7 @@
     @keyframes flash-border { 0%,100%{border-color:#ff5252} 50%{border-color:#ff9090} }
     .reason-title { font-size:12px; color:#a79ad8; margin-bottom:6px; text-transform: uppercase; letter-spacing: 0.7px; }
     .reason-text { font-size:13px; color:#ece8ff; line-height:1.4; }
-    .breakdown-panel { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
+    .breakdown-panel { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
     .bk-box { background:#1e2130; border-radius:8px; padding:10px 12px; border-top:3px solid #2a2d3a; }
     .bk-box.bk-high { border-top-color:#ffb300; }
     .bk-box.bk-critical { border-top-color:#ff5252; }
@@ -53,18 +85,40 @@
     .bk-score { font-size:18px; font-weight:bold; color:#e0e0e0; }
     .bk-bar { height:4px; background:#2a2d3a; border-radius:2px; margin-top:6px; }
     .bk-fill { height:100%; border-radius:2px; transition: width 0.3s; }
+    .sync-clock { position: fixed; top: 10px; right: 16px; z-index: 10; background:#000; color:#fff; border:2px solid #4fc3f7;
+                  border-radius:10px; padding:6px 14px; font-family: Consolas, monospace; text-align:right; }
+    .sync-clock .t { font-size:34px; font-weight:bold; letter-spacing:1px; }
+    .sync-clock .d { font-size:12px; color:#9aa3b2; }
+    .board-nodes { display:grid; grid-template-columns:repeat(auto-fit, minmax(92px, 1fr)); gap:6px; margin-top:8px; }
+    .bn { background:#252838; border-radius:6px; padding:5px 7px; font-size:11px; color:#9aa3b2; line-height:1.45; border-left:3px solid #5a3030; }
+    .bn.usable { border-left-color:#69f0ae; }
+    .bn.alarm { border-left-color:#ff5252; background:#3a1c1c; }
+    .bn b { color:#e0e0e0; font-size:14px; }
     #experts { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }
     .exp-box { background: #252838; border-radius: 8px; padding: 12px; font-size: 13px; }
     .exp-label { color: #888; font-size: 11px; margin-bottom: 4px; }
   </style>
 </head>
 <body>
+  <!-- 영상 동기화용: 폰 녹화 시작 때 이 시계를 찍어 두면 화면 녹화·기록 CSV(host_iso)와 시각을 맞출 수 있다 -->
+  <div class="sync-clock"><div class="t" id="sync-clock-t">--:--:--.---</div><div class="d" id="sync-clock-d">—</div></div>
   <h1>SafeWave-AI 실내 모니터링</h1>
-  <p class="subtitle">ESP32-S3 CSI → AI 추론 실시간 대시보드</p>
+  <p class="subtitle">ESP32-S3 보드 낙상 추론(M1) · 환경음(M3) · 음성(M4) → 통합 판단(M5) 실시간 대시보드</p>
 
   <div class="conn-bar">
     <span id="status-dot" class="off"></span>
     <span id="conn-text">WebSocket 연결 중...</span>
+  </div>
+
+  <div class="app-panel" id="app-panel">
+    <div class="app-row">
+      <span style="font-size:13px;font-weight:600;">보호자 앱 연동</span>
+      <span class="app-status" id="app-status">확인 중</span>
+      <span class="app-detail" id="app-detail">Firebase·등록 기기 상태를 확인합니다.</span>
+      <button class="mic-btn" id="app-test-btn" disabled>테스트 알림 보내기</button>
+      <button class="mic-btn emergency-test" id="app-emergency-test-btn" disabled>[시험] 응급 알림 보내기</button>
+    </div>
+    <div class="mic-hint" id="app-test-result">등록 토큰은 브라우저에 표시하지 않습니다. 응급 시험은 사전 정의 문구 “살려줘”와 [시험] 표시를 보내며, 실제 사고 이력은 만들지 않습니다.</div>
   </div>
 
   <div class="mic-panel" id="mic-panel">
@@ -77,8 +131,55 @@
     <div class="mic-hint">마이크 입력을 API로 보내 m3/m4를 즉시 테스트합니다. (자동으로 AI 트리거 전송)</div>
   </div>
 
+  <div class="model-toggle-panel" id="model-toggle-panel">
+    <div class="model-toggle-row">
+      <label class="model-toggle" id="tgl-m1"><input type="checkbox" data-model="m1" checked />M1 낙상(보드)</label>
+      <label class="model-toggle" id="tgl-m3"><input type="checkbox" data-model="m3" checked />M3 환경음</label>
+      <label class="model-toggle" id="tgl-m4"><input type="checkbox" data-model="m4" checked />M4 STT</label>
+      <label class="model-toggle" id="tgl-m5"><input type="checkbox" data-model="m5" checked />M5 Qwen</label>
+      <span id="model-toggle-state" style="font-size:12px;color:#9aa3b2;"></span>
+    </div>
+    <div class="mic-hint">모델별 on/off — 끄면 해당 전문가 추론을 건너뛰고 빈 결과로 대체합니다. (M5 off = Qwen 호출 차단)</div>
+  </div>
+
+  <div class="res-panel" id="res-panel">
+    <div class="chart-title">시스템 자원 — <b id="res-host">—</b> (3초 갱신) <span id="res-state"></span></div>
+    <div class="res-row">
+      <div class="res-box">
+        <div class="exp-label">CPU 전체</div>
+        <div class="res-val" id="res-cpu">—</div>
+        <div class="res-cores" id="res-cores"></div>
+        <div class="res-sub" id="res-load">load: —</div>
+      </div>
+      <div class="res-box">
+        <div class="exp-label">CPU 온도</div>
+        <div class="res-val" id="res-temp">—</div>
+        <div class="res-bar"><div class="res-fill" id="res-temp-bar"></div></div>
+        <div class="res-sub">85°C부터 스로틀링</div>
+      </div>
+      <div class="res-box">
+        <div class="exp-label">메모리</div>
+        <div class="res-val" id="res-mem">—</div>
+        <div class="res-bar"><div class="res-fill" id="res-mem-bar"></div></div>
+        <div class="res-sub" id="res-mem-sub">—</div>
+      </div>
+      <div class="res-box">
+        <div class="exp-label">저장소 (/)</div>
+        <div class="res-val" id="res-disk">—</div>
+        <div class="res-bar"><div class="res-fill" id="res-disk-bar"></div></div>
+        <div class="res-sub" id="res-disk-sub">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="res-panel" id="node-panel">
+    <div class="chart-title">ESP32 노드 통신 (2초 갱신) — <span id="node-summary">—</span> <span id="node-state"></span></div>
+    <div class="node-row" id="node-row"></div>
+    <div class="mic-hint">수신 pkt/s·구간 손실은 직전 조회와의 차이(약 2초 구간), 누적 손실은 sensing 기동 이후 합계. 정상 기준 100 pkt/s.</div>
+  </div>
+
   <div class="chart-panel" id="chart-panel">
-    <div class="chart-title">최근 10분 추이 (위험도/심박/호흡)</div>
+    <div class="chart-title">최근 10분 추이 (위험도 / M5 호출)</div>
     <div class="chart-wrap"><canvas id="minute-chart"></canvas></div>
   </div>
 
@@ -94,14 +195,10 @@
       <div class="card-sub"><span class="badge" id="risk-badge">대기 중</span></div>
     </div>
     <div class="card" id="card-fall">
-      <div class="card-title">낙상 감지 (M1)</div>
+      <div class="card-title">낙상 감지 (M1 · ESP32 보드 추론)</div>
       <div class="card-value" id="fall-val">—</div>
       <div class="card-sub" id="fall-sub">score: —</div>
-    </div>
-    <div class="card" id="card-vital">
-      <div class="card-title">바이탈 사인 (M2)</div>
-      <div class="card-value" id="heart-val">— bpm</div>
-      <div class="card-sub" id="breath-val">호흡: — /min</div>
+      <div class="board-nodes" id="fall-nodes"></div>
     </div>
     <div class="card" id="card-activity">
       <div class="card-title">환경음 분석 (M3)</div>
@@ -118,14 +215,9 @@
   <h3 style="color:#aaa; font-size:14px; margin-bottom:8px;">실시간 로그</h3>
   <div class="breakdown-panel" id="breakdown-panel">
     <div class="bk-box" id="bk-fall">
-      <div class="bk-label">낙상 M1</div>
+      <div class="bk-label">낙상 M1(보드)</div>
       <div class="bk-score" id="bk-fall-score">—</div>
       <div class="bk-bar"><div class="bk-fill" id="bk-fall-fill" style="width:0%;background:#4fc3f7"></div></div>
-    </div>
-    <div class="bk-box" id="bk-vital">
-      <div class="bk-label">바이탈 M2</div>
-      <div class="bk-score" id="bk-vital-score">—</div>
-      <div class="bk-bar"><div class="bk-fill" id="bk-vital-fill" style="width:0%;background:#69f0ae"></div></div>
     </div>
     <div class="bk-box" id="bk-sound">
       <div class="bk-label">환경음 M3</div>
@@ -185,6 +277,139 @@
     const SPEECH_ONLY = detectSpeechOnlyMode();
     let ws;
     let mediaStream = null;
+
+    // ── 보호자 앱 연동 상태·테스트 알림 ───────────────────────────
+    let appLinked = false;
+    async function refreshAppLink() {
+      const badge = document.getElementById('app-status');
+      const detail = document.getElementById('app-detail');
+      const button = document.getElementById('app-test-btn');
+      const emergencyButton = document.getElementById('app-emergency-test-btn');
+      try {
+        const res = await fetch(API + '/auth/tokens');
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+        const count = Number(d.count || 0);
+        appLinked = d.fcm_ready === true && count > 0;
+        badge.textContent = appLinked ? 'ON' : 'OFF';
+        badge.classList.toggle('on', appLinked);
+        detail.textContent = !d.fcm_ready
+          ? 'Firebase가 준비되지 않았습니다.'
+          : count === 0 ? '등록된 앱 기기가 없습니다.' : `등록 기기 ${count}대 · FCM 준비됨`;
+        button.disabled = !appLinked;
+        emergencyButton.disabled = !appLinked;
+      } catch (e) {
+        appLinked = false;
+        badge.textContent = 'OFF';
+        badge.classList.remove('on');
+        detail.textContent = '상태 조회 실패: ' + e.message;
+        button.disabled = true;
+        emergencyButton.disabled = true;
+      }
+    }
+
+    async function sendRegisteredTestNotification() {
+      const button = document.getElementById('app-test-btn');
+      const result = document.getElementById('app-test-result');
+      if (!appLinked || button.disabled) return;
+      button.disabled = true;
+      result.textContent = '테스트 알림 발송 중...';
+      try {
+        const res = await fetch(API + '/notify/test-registered', { method: 'POST' });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+        result.textContent = `발송 접수 ${d.sent}/${d.registered}대${d.failed ? ` · 실패 ${d.failed}대` : ''}. 휴대폰 표시를 직접 확인하세요.`;
+      } catch (e) {
+        result.textContent = '발송 실패: ' + e.message;
+      } finally {
+        setTimeout(refreshAppLink, 1000);
+      }
+    }
+
+    async function sendRegisteredEmergencyTestNotification() {
+      const button = document.getElementById('app-emergency-test-btn');
+      const result = document.getElementById('app-test-result');
+      if (!appLinked || button.disabled) return;
+      button.disabled = true;
+      result.textContent = '응급 시험 알림 발송 중...';
+      try {
+        const res = await fetch(API + '/notify/test-emergency-registered', { method: 'POST' });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || `HTTP ${res.status}`);
+        result.textContent = `[시험] “${d.speech_text}” 응급 알림 발송 ${d.sent}/${d.registered}대${d.failed ? ` · 실패 ${d.failed}대` : ''}. 휴대폰의 응급 표시와 소리를 확인하세요.`;
+      } catch (e) {
+        result.textContent = '응급 시험 알림 발송 실패: ' + e.message;
+      } finally {
+        setTimeout(refreshAppLink, 1000);
+      }
+    }
+
+    document.getElementById('app-test-btn').addEventListener('click', sendRegisteredTestNotification);
+    document.getElementById('app-emergency-test-btn').addEventListener('click', sendRegisteredEmergencyTestNotification);
+    refreshAppLink();
+    setInterval(refreshAppLink, 5000);
+
+    // ── 모델별 on/off 토글 ─────────────────────────────────────────
+    // POST /settings는 full-replace라 반드시 GET→merge→POST로 다른 필드를 보존한다.
+    const MODEL_CARD_IDS = {
+      m1: ['card-fall', 'bk-fall'],
+      m3: ['card-activity', 'bk-sound'],
+      m4: ['card-occ', 'bk-speech'],
+      m5: ['reason-banner'],
+    };
+
+    function renderModelToggles(models) {
+      for (const [mkey, ids] of Object.entries(MODEL_CARD_IDS)) {
+        const on = models[mkey] !== false;   // 미지정은 on 취급
+        const cb = document.querySelector(`#tgl-${mkey} input`);
+        if (cb && cb !== document.activeElement) cb.checked = on;
+        document.getElementById(`tgl-${mkey}`)?.classList.toggle('off', !on);
+        for (const id of ids) document.getElementById(id)?.classList.toggle('model-dim', !on);
+      }
+    }
+
+    async function loadModelToggles() {
+      try {
+        const res = await fetch(API + '/settings');
+        const s = await res.json();
+        renderModelToggles(s.models || {});
+      } catch (e) { /* API 미기동 시 무시 */ }
+    }
+
+    // 연속 토글 시 GET→merge→POST가 겹치면 앞선 변경이 롤백될 수 있어 직렬화
+    let _togglePending = Promise.resolve();
+    function onModelToggle(mkey, on) {
+      _togglePending = _togglePending.then(() => _doModelToggle(mkey, on));
+      return _togglePending;
+    }
+
+    async function _doModelToggle(mkey, on) {
+      const stateEl = document.getElementById('model-toggle-state');
+      try {
+        stateEl.textContent = '저장 중...';
+        const res = await fetch(API + '/settings');
+        const s = await res.json();
+        s.models = { m1: true, m2: false, m3: true, m4: true, m5: true, ...(s.models || {}) };
+        s.models[mkey] = on;
+        const post = await fetch(API + '/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(s),
+        });
+        if (!post.ok) throw new Error(`HTTP ${post.status}`);
+        renderModelToggles(s.models);
+        stateEl.textContent = `${mkey.toUpperCase()} ${on ? 'ON' : 'OFF'}`;
+        setTimeout(() => { if (stateEl.textContent.startsWith(mkey.toUpperCase())) stateEl.textContent = ''; }, 3000);
+      } catch (e) {
+        stateEl.textContent = '저장 실패: ' + e.message;
+        loadModelToggles();   // 실패 시 서버 상태로 되돌림
+      }
+    }
+
+    document.querySelectorAll('.model-toggle input').forEach(cb => {
+      cb.addEventListener('change', () => onModelToggle(cb.dataset.model, cb.checked));
+    });
+    loadModelToggles();
     let audioContext = null;
     let sourceNode = null;
     let processorNode = null;
@@ -194,6 +419,24 @@
     let micSampleRate = 48000;
     let minuteChart = null;
     let hourChart = null;
+    let _lastAudioLogMs = 0;
+    let _lastAudioKey = '';
+    let latestBoardNodes = {};          // 마지막 스냅샷의 노드별 보드 점수(ex.fall.nodes)
+    const BOARD_MIN_COVERAGE = 0.9;     // 표시용 — ai-experts M1_BOARD_MIN_COVERAGE 기본값과 같게 둔다
+
+    // ── 영상 동기화 시계 (이 PC 시계, ms) ─────────────────────────────
+    function clockText(d) {
+      const p = (v, n = 2) => String(v).padStart(n, '0');
+      return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
+    }
+    function tickClock() {
+      const d = new Date();
+      document.getElementById('sync-clock-t').textContent = clockText(d);
+      document.getElementById('sync-clock-d').textContent =
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} · epoch ${d.getTime()}`;
+      requestAnimationFrame(tickClock);
+    }
+    requestAnimationFrame(tickClock);
 
     const micStartBtn = document.getElementById('mic-start');
     const micStopBtn = document.getElementById('mic-stop');
@@ -205,7 +448,6 @@
     if (SPEECH_ONLY) {
       document.getElementById('card-risk').classList.add('hidden');
       document.getElementById('card-fall').classList.add('hidden');
-      document.getElementById('card-vital').classList.add('hidden');
       document.getElementById('card-activity').classList.add('hidden');
       document.querySelector('.subtitle').textContent = '음성인식(M4) 실시간 확인 모드';
       document.querySelector('h3').textContent = '실시간 STT 로그';
@@ -224,22 +466,6 @@
               backgroundColor: 'rgba(255,179,0,0.15)',
               tension: 0.25,
               yAxisID: 'yRisk',
-            },
-            {
-              label: 'HR',
-              data: [],
-              borderColor: '#4fc3f7',
-              backgroundColor: 'rgba(79,195,247,0.15)',
-              tension: 0.25,
-              yAxisID: 'yVital',
-            },
-            {
-              label: 'RR',
-              data: [],
-              borderColor: '#69f0ae',
-              backgroundColor: 'rgba(105,240,174,0.15)',
-              tension: 0.25,
-              yAxisID: 'yVital',
             },
             {
               label: 'SLM',
@@ -269,11 +495,6 @@
               max: 1,
               ticks: { color: '#ffcc80' },
               grid: { color: '#2a2d3a' }
-            },
-            yVital: {
-              position: 'right',
-              ticks: { color: '#90caf9' },
-              grid: { drawOnChartArea: false }
             }
           }
         }
@@ -330,9 +551,7 @@
         const labels = rows.map((row) => new Date((row.ts || 0) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
         minuteChart.data.labels = labels;
         minuteChart.data.datasets[0].data = rows.map((row) => row.risk_score_avg ?? null);
-        minuteChart.data.datasets[1].data = rows.map((row) => row.heart_rate_avg ?? null);
-        minuteChart.data.datasets[2].data = rows.map((row) => row.breathing_rate_avg ?? null);
-        minuteChart.data.datasets[3].data = rows.map((row) => (row.slm_invoked_count > 0 ? row.risk_score_avg : null));
+        minuteChart.data.datasets[1].data = rows.map((row) => (row.slm_invoked_count > 0 ? row.risk_score_avg : null));
         minuteChart.update();
       } catch (_) {}
     }
@@ -373,6 +592,24 @@
       for (let i = 0; i < outLen; i++) {
         const idx = Math.min(input.length - 1, Math.floor(i * ratio));
         out[i] = input[idx];
+      }
+      return out;
+    }
+
+    function normalizeMicWaveform(input) {
+      if (!input || input.length === 0) return input;
+      let peak = 0;
+      for (let i = 0; i < input.length; i++) {
+        const v = Math.abs(input[i]);
+        if (v > peak) peak = v;
+      }
+      const targetPeak = 0.9;
+      const normalizeBelow = 0.15;
+      if (peak <= 1e-9 || peak >= normalizeBelow) return input;
+      const out = new Float32Array(input.length);
+      const gain = targetPeak / peak;
+      for (let i = 0; i < input.length; i++) {
+        out[i] = Math.max(-1, Math.min(1, input[i] * gain));
       }
       return out;
     }
@@ -429,7 +666,8 @@
 
       const merged = mergeChunks(micChunks);
       const wav16k = downsampleTo16k(merged, micSampleRate);
-      const clipped = wav16k.length > 16000 * 6 ? wav16k.slice(0, 16000 * 6) : wav16k;
+      const boosted = normalizeMicWaveform(wav16k);
+      const clipped = boosted.length > 16000 * 6 ? boosted.slice(0, 16000 * 6) : boosted;
       const waveform = Array.from(clipped);
       const textHint = (micText.value || '').trim();
 
@@ -481,29 +719,40 @@
       const slmInvoked = Boolean(data.slm_invoked);
       const reasonText = (data.qwen_reason || '').trim();
 
+      // 스냅샷에 실린 모델 on/off 상태로 토글 표시 재동기화 (서버가 진실의 원천)
+      if (data.models && Object.keys(data.models).length) renderModelToggles(data.models);
+
       // 위험도 카드
       document.getElementById('risk-score').textContent = score;
       const badge = document.getElementById('risk-badge');
-      badge.textContent = level === 'critical' ? '응급' : level === 'warning' ? '경고' : '정상';
+      badge.textContent = (level === 'critical' ? '응급' : level === 'warning' ? '경고' : '정상')
+        + (data.node_id ? ' · 노드 ' + data.node_id : '') + (data.rule_alert ? ' · 규칙경보' : '');
       badge.className = 'badge ' + level;
       document.getElementById('card-risk').className = 'card ' + level;
 
-      // 낙상
+      // 낙상 (M1_SOURCE=board: 노드별 보드 점수 K/N, onnx: 허브 추론)
       if (ex.fall) {
+        const board = ex.fall.infer_source === 'board';
         document.getElementById('fall-val').textContent = ex.fall.fall_detected ? '🚨 감지됨' : '✅ 없음';
-        document.getElementById('fall-sub').textContent = 'score: ' + (ex.fall.fall_score||0).toFixed(2);
+        document.getElementById('fall-sub').textContent = ex.fall.insufficient_input
+          ? (board ? '보드 점수 없음 (1초 안에 들어온 노드 없음)' : '입력 부족 (노드 창 대기)')
+          : 'score: ' + (ex.fall.fall_score||0).toFixed(2)
+            + ' · 투표 ' + (ex.fall.fall_votes ?? '-') + '/' + (ex.fall.fall_vote_samples ?? '-')
+            + ' (필요 ' + (ex.fall.fall_vote_required ?? '-') + ')'
+            + (board ? ' · 경보 노드 ' + (ex.fall.alarm_nodes || []).length + '/' + (ex.fall.min_nodes ?? 1) : '');
         document.getElementById('card-fall').className = 'card ' + (ex.fall.fall_detected ? 'critical' : 'normal');
-      }
-
-      // 바이탈
-      if (ex.vital) {
-        document.getElementById('heart-val').textContent = (ex.vital.heart_rate||0).toFixed(0) + ' bpm';
-        document.getElementById('breath-val').textContent = '호흡: ' + (ex.vital.breathing_rate||0).toFixed(0) + ' /min';
+        latestBoardNodes = board ? (ex.fall.nodes || {}) : {};
+        document.getElementById('fall-nodes').innerHTML = Object.entries(latestBoardNodes).map(([n, s]) => {
+          const usable = s.window_full && !s.random && s.coverage >= BOARD_MIN_COVERAGE;
+          const cls = s.alarm ? 'alarm' : usable ? 'usable' : '';
+          return `<div class="bn ${cls}">노드 ${n} <b>${(s.score ?? 0).toFixed(2)}</b><br>`
+            + `cov ${(s.coverage ?? 0).toFixed(2)} · ${s.votes}/${s.samples}<br>${usable ? '판정 가능' : '판정 불가'}</div>`;
+        }).join('');
       }
 
       // 환경음(M3)
       if (ex.env_sound) {
-        const soundMap = {silence:'무음',speech:'사람 음성',music:'음악',impact:'충격음',noise:'잡음',alarm:'경보음',unknown:'알 수 없음'};
+        const soundMap = {silence:'무음',speech:'사람 음성',impact:'충격음',noise:'잡음',alarm:'경보음',unknown:'알 수 없음'};
         document.getElementById('act-val').textContent = soundMap[ex.env_sound.env_sound_label] || ex.env_sound.env_sound_label;
         document.getElementById('act-conf').textContent = '신뢰도: ' + ((ex.env_sound.env_sound_confidence||0)*100).toFixed(0) + '%';
       }
@@ -529,7 +778,6 @@
         else if (score >= 0.4) box.classList.add('bk-high');
       }
       setBk('fall',   bd.fall);
-      setBk('vital',  bd.vital);
       setBk('sound',  bd.sound);
       setBk('speech', bd.speech);
 
@@ -544,17 +792,42 @@
         reasonEl.textContent = slmInvoked ? 'SLM 호출됨 (상세 reason 없음)' : 'SLM 스킵됨';
       }
 
-      // 로그 추가
+      // ── 로그 ──────────────────────────────────────────────
       const log = document.getElementById('log');
-      const t = new Date().toLocaleTimeString();
-      const line = document.createElement('div');
-      line.className = 'log-line ' + level;
+      const t = clockText(new Date());
+
+      // M1: 매 메시지 (초당 1회 서버 push 기준)
+      const csiLine = document.createElement('div');
+      csiLine.className = 'log-line ' + level;
       if (SPEECH_ONLY) {
-        line.textContent = `[${t}] stt_score=${(ex.speech_ko?.stt_confidence||0).toFixed(2)}  text=${(ex.speech_ko?.transcript_ko||'(없음)')}`;
+        const sttScore = (ex.speech_ko?.stt_confidence || 0).toFixed(2);
+        const sttText  = ex.speech_ko?.transcript_ko || '(없음)';
+        csiLine.textContent = `[${t}] stt_score=${sttScore}  text=${sttText}`;
       } else {
-        line.textContent = `[${t}] ${level.toUpperCase()}  risk=${score}  slm=${slmInvoked}  fall=${ex.fall?.fall_detected}  HR=${(ex.vital?.heart_rate||0).toFixed(0)}bpm  sound=${ex.env_sound?.env_sound_label}  stt=${(ex.speech_ko?.transcript_ko||'').slice(0,12)}`;
+        const nodeScores = Object.entries(latestBoardNodes)
+          .map(([n, s]) => `${n}:${(s.score ?? 0).toFixed(2)}/${(s.coverage ?? 0).toFixed(2)}`).join(' ');
+        csiLine.textContent = `[${t}] ${level.toUpperCase()}  risk=${score}  fall=${ex.fall?.fall_detected}`
+          + `  votes=${ex.fall?.fall_votes ?? '-'}/${ex.fall?.fall_vote_samples ?? '-'}`
+          + (nodeScores ? `  node(score/cov) ${nodeScores}` : '');
       }
-      log.prepend(line);
+      log.prepend(csiLine);
+
+      // M3/M4 음성: 5초마다 + 내용 변경 시에만 (중복 방지)
+      if (!SPEECH_ONLY) {
+        const transcript = (ex.speech_ko?.transcript_ko || '').trim();
+        const soundLabel = ex.env_sound?.env_sound_label || '';
+        const audioKey   = `${soundLabel}|${transcript}`;
+        const now = Date.now();
+        if (now - _lastAudioLogMs >= 5000 && audioKey !== _lastAudioKey && audioKey !== '|') {
+          const audioLine = document.createElement('div');
+          audioLine.className = 'log-line ' + (transcript ? 'warning' : 'normal');
+          audioLine.textContent = `[${t}] [음성/환경] sound=${soundLabel || '—'}  stt="${transcript.slice(0, 30) || '—'}"`;
+          log.prepend(audioLine);
+          _lastAudioLogMs = now;
+          _lastAudioKey   = audioKey;
+        }
+      }
+
       // 최대 100줄
       while (log.children.length > 100) log.removeChild(log.lastChild);
     }
@@ -568,6 +841,7 @@
       ws.onmessage = (e) => {
         let msg;
         try { msg = JSON.parse(e.data); } catch { return; }
+        if (msg && msg.ping) return;  // 연결 유지 신호는 결과가 아님
         const parsed = parseResult(msg.data || msg);
         if (parsed) updateUI(parsed);
       };
@@ -582,7 +856,7 @@
     // 최초 /status 폴링 (WebSocket 연결 전 초기값)
     fetch(API + '/status')
       .then(r => r.json())
-      .then(d => { const p = parseResult(d.raw || d); if(p) updateUI(p); })
+      .then(d => { const p = parseResult(d.raw || d); if(p && p.ts_ms) updateUI(p); })
       .catch(() => {});
 
     initMinuteChart();
@@ -591,6 +865,91 @@
     refreshHourChart();
     setInterval(refreshMinuteChart, 30000);
     setInterval(refreshHourChart, 30000);
+
+    // ── 시스템 자원 (GET /system/resources) ─────────────────────────
+    const GB = 1024 ** 3;
+    function setBar(id, pct) {
+      const el = document.getElementById(id);
+      el.style.width = Math.min(100, pct) + '%';
+      el.style.background = pct >= 85 ? '#ff5252' : pct >= 70 ? '#ffb300' : '#69f0ae';
+    }
+    async function refreshResources() {
+      try {
+        const d = await (await fetch(API + '/system/resources')).json();
+        document.getElementById('res-cpu').textContent = d.cpu.percent.toFixed(1) + '%';
+        document.getElementById('res-cores').innerHTML = d.cpu.per_core
+          .map(p => `<div class="res-core" title="${p}%" style="height:${Math.max(2, p)}%"></div>`).join('');
+        document.getElementById('res-load').textContent = 'load: ' + d.cpu.load_avg.join(' / ')
+          + ` (${d.cpu.per_core.length}코어)`;
+        if (d.temp_c != null) {
+          document.getElementById('res-temp').textContent = d.temp_c.toFixed(1) + '°C';
+          setBar('res-temp-bar', d.temp_c / 85 * 100);
+        }
+        const used = d.memory.total - d.memory.available;
+        const memPct = used / d.memory.total * 100;
+        document.getElementById('res-mem').textContent = memPct.toFixed(0) + '%';
+        document.getElementById('res-mem-sub').textContent =
+          `${(used / GB).toFixed(1)} / ${(d.memory.total / GB).toFixed(1)} GB`;
+        setBar('res-mem-bar', memPct);
+        const diskPct = d.disk.used / d.disk.total * 100;
+        document.getElementById('res-disk').textContent = diskPct.toFixed(0) + '%';
+        document.getElementById('res-disk-sub').textContent =
+          `여유 ${(d.disk.free / GB).toFixed(0)} GB / 전체 ${(d.disk.total / GB).toFixed(0)} GB`;
+        setBar('res-disk-bar', diskPct);
+        document.getElementById('res-state').textContent = '';
+      } catch (e) {
+        document.getElementById('res-state').textContent = '— 조회 실패 (API 확인)';
+      }
+    }
+    // ── ESP32 노드 통신 (GET /nodes/health) ─────────────────────────
+    let nodePrev = null;  // {t, nodes} — 구간 수신률·손실 계산용 (페이지 메모리에만 보관)
+    async function refreshNodes() {
+      try {
+        const d = await (await fetch(API + '/nodes/health')).json();
+        const t = performance.now() / 1000;
+        const ids = Object.keys(d).sort((a, b) => parseInt(a.split('_')[1]) - parseInt(b.split('_')[1]));
+        let online = 0, totalRate = 0;
+        const html = ids.map(k => {
+          const n = d[k], p = nodePrev && nodePrev.nodes[k];
+          const dt = nodePrev ? t - nodePrev.t : 0;
+          let rate = null, winLoss = null;
+          if (p && dt > 0.5 && n.rx >= p.rx) {           // rx가 줄면 sensing 재시작 → 이번 구간은 건너뜀
+            const dRx = n.rx - p.rx, dLost = Math.max(0, n.lost - p.lost);
+            rate = dRx / dt;
+            winLoss = (dRx + dLost) > 0 ? dLost / (dRx + dLost) * 100 : 0;
+          }
+          const on = n.status === 'online';
+          if (on) { online++; totalRate += rate || 0; }
+          const cumLoss = (n.rx + n.lost) > 0 ? n.lost / (n.rx + n.lost) * 100 : 0;
+          const bad = on && ((rate !== null && rate < 90) || (winLoss !== null && winLoss >= 5)
+                              || (n.rssi !== null && n.rssi !== undefined && n.rssi <= -75));
+          const cls = !on ? 'offline' : bad ? 'warn' : 'online';
+          const rssi = (n.rssi === null || n.rssi === undefined) ? '—' : n.rssi + ' dBm';
+          return `<div class="node-box ${cls}">
+            <div class="node-head"><span>노드 ${k.split('_')[1]}</span><span>${on ? '온라인' : '오프라인'}</span></div>
+            <div class="node-rate">${on && rate !== null ? rate.toFixed(0) : '—'} <span style="font-size:11px;color:#9aa3b2">pkt/s</span></div>
+            <div class="node-kv">구간 손실 <b>${winLoss !== null && on ? winLoss.toFixed(1) + '%' : '—'}</b>
+              · 누적 <b>${cumLoss.toFixed(2)}%</b><br>RSSI <b>${rssi}</b>
+              · 마지막 수신 <b>${n.age_s !== null ? n.age_s.toFixed(2) + 's' : '—'}</b><br>
+              수신 <b>${n.rx.toLocaleString()}</b> · 손실 <b>${n.lost.toLocaleString()}</b>
+              ${latestBoardNodes[k.split('_')[1]] ? `<br>창 새 프레임(cov) <b>${(latestBoardNodes[k.split('_')[1]].coverage * 100).toFixed(0)}%</b>` : ''}</div>
+          </div>`;
+        }).join('');
+        document.getElementById('node-row').innerHTML = html;
+        document.getElementById('node-summary').textContent =
+          `온라인 ${online}/${ids.length} · 합계 ${nodePrev ? totalRate.toFixed(0) : '—'} pkt/s`;
+        document.getElementById('node-state').textContent = '';
+        nodePrev = {t, nodes: d};
+      } catch (e) {
+        document.getElementById('node-state').textContent = '— 조회 실패 (API 확인)';
+      }
+    }
+    refreshNodes();
+    setInterval(refreshNodes, 2000);
+
+    document.getElementById('res-host').textContent = new URL(API).host;  // 어느 기기 자원인지 명시
+    refreshResources();
+    setInterval(refreshResources, 3000);
 
     connect();
   </script>

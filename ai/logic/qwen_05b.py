@@ -6,10 +6,13 @@ import json
 import numpy as np
 import onnxruntime as ort
 
-try:
-    import redis
-except Exception:
-    redis = None
+from logic.risk_policy import (
+    apply_context_window,
+    apply_feedback_adjustment,
+    apply_hourly_fallback_weight,
+    classify_score,
+)
+from utils import safe_float as _safe_float, stream_id_ts_ms as _stream_id_ts_ms
 
 _LOGGER = logging.getLogger("rp5.ai.qwen")
 
@@ -37,34 +40,25 @@ class QwenLogic:
         self.model_path = model_path
         self.session = None
         self.tokenizer = None
-        self.max_new_tokens = int(os.getenv("QWEN_MAX_NEW_TOKENS", "24"))
-        self.max_new_tokens = max(16, min(32, self.max_new_tokens))
+        self.max_new_tokens = int(os.getenv("QWEN_MAX_NEW_TOKENS", "56"))
+        self.max_new_tokens = max(40, min(80, self.max_new_tokens))
         self.hourly_window_ms = int(os.getenv("SLM_HOURLY_WINDOW_MS", "3600000"))
-        self.hourly_result_scan_limit = int(os.getenv("SLM_HOURLY_RESULT_SCAN_LIMIT", "1800"))
-        self.hourly_emergency_scan_limit = int(os.getenv("SLM_HOURLY_EMERGENCY_SCAN_LIMIT", "600"))
+        self.hourly_result_scan_limit = int(os.getenv("SLM_HOURLY_RESULT_SCAN_LIMIT", "300"))
+        self.hourly_emergency_scan_limit = int(os.getenv("SLM_HOURLY_EMERGENCY_SCAN_LIMIT", "300"))
         self.hourly_speech_sample_limit = int(os.getenv("SLM_HOURLY_SPEECH_SAMPLE_LIMIT", "8"))
         self.hourly_event_sample_limit = int(os.getenv("SLM_HOURLY_EVENT_SAMPLE_LIMIT", "8"))
-        self.hourly_cache_ms = int(os.getenv("SLM_HOURLY_CACHE_MS", "10000"))
-        self.redis_client = None
+        self.hourly_event_dedup_ms = int(os.getenv("SLM_HOURLY_EVENT_DEDUP_MS", "90000"))
+        self.hourly_cache_ms = int(os.getenv("SLM_HOURLY_CACHE_MS", "60000"))
+        self.redis_client = None  # qwen_service.py가 외부에서 주입
         self._hourly_cache_at_ms = 0
         self._hourly_cache_data = None
         self._onnx_file = None
         self._model_dir = None
         self._load_attempted = False
+        self.session_with_past = None
+        self._is_merged_kv = False  # optimum 2.x single-file merged KV format
         self.feedback_topic_key = os.getenv("MQTT_FEEDBACK_REDIS_KEY", "mqtt:feedback:last")
 
-        if redis is not None:
-            try:
-                self.redis_client = redis.Redis(
-                    host=os.getenv("REDIS_HOST", "db"),
-                    port=int(os.getenv("REDIS_PORT", "6379")),
-                    decode_responses=False,
-                    socket_connect_timeout=1,
-                    socket_timeout=1,
-                )
-            except Exception:
-                self.redis_client = None
-        
         # 폴더인지 파일인지 확인
         if os.path.isdir(self.model_path):
             self._onnx_file = os.path.join(self.model_path, "model.onnx")
@@ -96,6 +90,22 @@ class QwenLogic:
             )
             _LOGGER.info("qwen_model_loaded path=%s", onnx_path)
 
+            # optimum 2.x: single merged model with past_key_values inputs
+            in_names = {inp.name for inp in self.session.get_inputs()}
+            if "past_key_values.0.key" in in_names:
+                self._is_merged_kv = True
+                _LOGGER.info("qwen_merged_kv_detected — using _generate_merged_kv path")
+            elif model_dir:
+                # optimum 1.x: separate model_with_past.onnx
+                with_past_path = os.path.join(model_dir, "model_with_past.onnx")
+                if os.path.exists(with_past_path):
+                    self.session_with_past = ort.InferenceSession(
+                        with_past_path,
+                        providers=providers,
+                        sess_options=session_opts,
+                    )
+                    _LOGGER.info("qwen_with_past_loaded path=%s", with_past_path)
+
             # 토크나이저 로드
             if model_dir and os.path.exists(os.path.join(model_dir, "tokenizer.json")):
                 try:
@@ -112,29 +122,6 @@ class QwenLogic:
         except Exception as e:
             _LOGGER.error("qwen_model_load_failed error=%s", e)
             self.session = None
-
-    def _safe_float(self, value, default=0.0):
-        try:
-            if isinstance(value, dict):
-                for key in ("value", "score", "mean", "avg"):
-                    if key in value:
-                        return float(value[key])
-                return default
-            if isinstance(value, (list, tuple)):
-                if not value:
-                    return default
-                return float(value[0])
-            return float(value)
-        except Exception:
-            return default
-
-    def _stream_id_ts_ms(self, stream_id):
-        if isinstance(stream_id, bytes):
-            stream_id = stream_id.decode("utf-8", errors="ignore")
-        try:
-            return int(str(stream_id).split("-")[0])
-        except Exception:
-            return int(time.time() * 1000)
 
     def _series_trend_summary(self, series, label, unit):
         if len(series) < 3:
@@ -187,7 +174,7 @@ class QwenLogic:
         speech_seen = set()
 
         for msg_id, fields in result_entries:
-            ts_ms = self._stream_id_ts_ms(msg_id)
+            ts_ms = _stream_id_ts_ms(msg_id)
             if ts_ms < since_ts_ms:
                 break
 
@@ -199,16 +186,10 @@ class QwenLogic:
             except Exception:
                 continue
 
-            risk_level = str(payload.get("risk_level", "normal"))
-            if risk_level == "critical":
-                context["critical_count"] += 1
-            elif risk_level == "warning":
-                context["warning_count"] += 1
-
             experts = payload.get("experts", {})
             vital = experts.get("vital", {}) if isinstance(experts, dict) else {}
-            hr = self._safe_float(vital.get("heart_rate"), default=-1.0)
-            rr = self._safe_float(vital.get("breathing_rate"), default=-1.0)
+            hr = _safe_float(vital.get("heart_rate"), default=-1.0)
+            rr = _safe_float(vital.get("breathing_rate"), default=-1.0)
             if hr >= 0.0:
                 heart_rates.append(hr)
             if rr >= 0.0:
@@ -222,8 +203,10 @@ class QwenLogic:
 
             context["sampled_result_points"] += 1
 
+        last_event_ts_by_node = {}
+        event_summaries = set()
         for msg_id, fields in emergency_entries:
-            ts_ms = self._stream_id_ts_ms(msg_id)
+            ts_ms = _stream_id_ts_ms(msg_id)
             if ts_ms < since_ts_ms:
                 break
 
@@ -235,8 +218,25 @@ class QwenLogic:
             except Exception:
                 continue
 
+            try:
+                node_id = int(payload.get("node_id", 0) or 0)
+            except (TypeError, ValueError):
+                node_id = 0
+            newer_ts = last_event_ts_by_node.get(node_id)
+            if newer_ts is not None and newer_ts - ts_ms < self.hourly_event_dedup_ms:
+                continue
+            last_event_ts_by_node[node_id] = ts_ms
+
+            risk_level = str(payload.get("risk_level", "normal"))
+            if risk_level == "critical":
+                context["critical_count"] += 1
+            elif risk_level == "warning":
+                context["warning_count"] += 1
+
             summary = str(payload.get("summary", "")).strip()
-            if summary and len(context["important_events"]) < self.hourly_event_sample_limit:
+            if summary and summary not in event_summaries \
+                    and len(context["important_events"]) < self.hourly_event_sample_limit:
+                event_summaries.add(summary)
                 context["important_events"].append(summary[:96])
 
         context["heart_rate_trend"] = self._series_trend_summary(heart_rates, "심박", "bpm")
@@ -246,80 +246,72 @@ class QwenLogic:
         return context
     
     def _build_analysis_prompt(self, expert_results, context_window=None, hourly_context=None):
-        """
-        M1-M4 결과를 Qwen이 이해하는 분석 프롬프트로 변환
-        """
+        """6개 few-shot 예시 + [현재] 상태로 구성된 단일 사용자 프롬프트를 반환."""
         fall = expert_results.get("fall", {})
         vital = expert_results.get("vital", {})
         env_sound = expert_results.get("env_sound", {})
         speech_ko = expert_results.get("speech_ko", {})
-        transcript = speech_ko.get("transcript_ko", "")
 
-        findings = []
-        if fall.get("fall_detected", False):
-            findings.append("낙상 감지됨")
         hr = float(vital.get("heart_rate", 0.0) or 0.0)
         rr = float(vital.get("breathing_rate", 0.0) or 0.0)
+        fall_score = float(fall.get("fall_score", 0.0) or 0.0)
+        fall_detected = bool(fall.get("fall_detected", False))
+        env_label = str(env_sound.get("env_sound_label", "unknown"))
+        transcript = str(speech_ko.get("transcript_ko", "")).strip()
+
+        findings = []
+        if fall_detected:
+            findings.append("낙상감지")
+        elif fall_score >= 0.5:
+            findings.append(f"낙상위험({fall_score:.0%})")
         if hr and (hr < 60 or hr > 100):
-            findings.append(f"심박 이상 가능(hr={hr:.0f})")
+            findings.append(f"심박이상(hr={hr:.0f})")
         if rr and (rr < 12 or rr > 25):
-            findings.append(f"호흡 이상 가능(rr={rr:.0f})")
-        if env_sound.get("env_sound_label") in {"impact", "alarm"}:
-            findings.append(f"고위험 환경음({env_sound.get('env_sound_label')})")
-        if transcript and any(kw in transcript for kw in ["살려", "도와", "응급", "위험", "119", "불", "화재"]):
-            findings.append("긴급 키워드 음성 감지")
+            findings.append(f"호흡이상(rr={rr:.0f})")
+        if env_label in {"impact", "alarm"}:
+            findings.append(f"위험음({env_label})")
+        _kw_list = list(speech_ko.get("keywords") or [])
+        _ALERT_KWS = frozenset(["살려", "도와", "응급", "위험", "119", "불", "화재"])
+        if (transcript and any(kw in transcript for kw in _ALERT_KWS)) or \
+                any(kw in _ALERT_KWS for kw in _kw_list):
+            findings.append("긴급키워드")
 
-        context_text = ""
+        findings_str = ", ".join(findings) if findings else "정상"
+
+        ctx_note = ""
         if context_window:
-            critical_count = int(context_window.get("recent_critical_count", 0))
-            warning_count = int(context_window.get("recent_warning_count", 0))
-            context_text = f"최근 맥락: critical={critical_count}, warning={warning_count}"
-
-        hourly_text = ""
+            cc = int(context_window.get("recent_critical_count", 0))
+            wc = int(context_window.get("recent_warning_count", 0))
+            if cc or wc:
+                ctx_note = f", 최근이력:critical={cc},warning={wc}"
         if hourly_context:
-            speech_samples = hourly_context.get("speech_samples", [])
-            events = hourly_context.get("important_events", [])
-            hourly_text = (
-                f"지난 {hourly_context.get('window_minutes', 60)}분: "
-                f"warning={hourly_context.get('warning_count', 0)}, "
-                f"critical={hourly_context.get('critical_count', 0)}, "
-                f"{hourly_context.get('heart_rate_trend', '심박 추세 없음')}, "
-                f"{hourly_context.get('breathing_rate_trend', '호흡 추세 없음')}, "
-                f"음성샘플={speech_samples if speech_samples else '(없음)'}, "
-                f"중요이벤트={events if events else '(없음)'}"
-            )
-        
-        # 타임스탐프
-        timestamp = ""
-        if context_window and context_window.get("current_time"):
-            timestamp = f"[{context_window['current_time']}] "
-        
-        # 프롬프트 구성
-        prompt = f"""{timestamp}센서 데이터 분석 요청:
+            hc = int(hourly_context.get("critical_count", 0))
+            hw = int(hourly_context.get("warning_count", 0))
+            if hc or hw:
+                ctx_note += f", 1h:c={hc},w={hw}"
 
-[현재 상황 정보]
-- 낙상 감지: {fall.get('fall_detected', False)} (신뢰도: {fall.get('fall_score', 0):.1%})
-- 심박수: {vital.get('heart_rate', 0):.0f} bpm (정상: 60-100)
-- 호흡수: {vital.get('breathing_rate', 0):.0f} bpm (정상: 12-20)
-- 환경음 분석: {env_sound.get('env_sound_label', 'unknown')} (신뢰도: {env_sound.get('env_sound_confidence', 0):.1%})
-- 한국어 음성인식: {transcript if transcript else '(없음)'}
-- 음성 감지 점수: {speech_ko.get('stt_confidence', 0):.1%}
-- 핵심 이상 소견: {', '.join(findings) if findings else '(특이사항 없음)'}
-- {context_text if context_text else '최근 맥락 정보 없음'}
-- {hourly_text if hourly_text else '최근 1시간 시계열 정보 없음'}
-
-[질문]
-현재 신호가 실제 응급 상황인지, 일시적 이상치(outlier)인지 판단해줘.
-반드시 JSON만 출력해:
-{{
-    "risk_score": 0.0,
-    "risk_level": "normal|warning|critical",
-    "is_outlier": false,
-    "correlated_with_history": false,
-    "reason": "한 줄 근거"
-}}"""
-        
-        return prompt
+        return (
+            "[예시]\n"
+            "낙상:False(3%),심박:72,호흡:15,환경:silence,소견:정상\n"
+            '->{"risk_score":0.1,"risk_level":"normal","reason":"정상"}\n\n'
+            "낙상:False(5%),심박:72,호흡:15,환경:alarm,소견:위험음(alarm)\n"
+            '->{"risk_score":0.2,"risk_level":"normal","reason":"알람음 있으나 낙상·활력징후 정상"}\n\n'
+            "낙상:True(32%),심박:72,호흡:15,환경:silence,소견:낙상감지\n"
+            '->{"risk_score":0.4,"risk_level":"normal","reason":"낙상감지 신뢰도낮음 활력징후정상"}\n\n'
+            # RR 수치 포함 패턴 학습
+            "낙상:False(58%),심박:108,호흡:22,환경:noise,소견:낙상위험(58%),심박이상(hr=108),호흡이상(rr=22)\n"
+            '->{"risk_score":0.65,"risk_level":"warning","reason":"낙상위험+심박이상(hr=108)+호흡이상(rr=22)"}\n\n'
+            "낙상:False(2%),심박:33,호흡:5,환경:silence,소견:심박이상(hr=33),호흡이상(rr=5)\n"
+            '->{"risk_score":0.85,"risk_level":"critical","reason":"심박위기(hr=33)+호흡위기(rr=5)"}\n\n'
+            "낙상:True(91%),심박:33,호흡:5,환경:alarm,소견:낙상감지,심박이상(hr=33),위험음(alarm)\n"
+            '->{"risk_score":0.95,"risk_level":"critical","reason":"낙상+심박위기(hr=33)+알람"}\n\n'
+            # keyword-only 응급: 환경:speech + 긴급키워드 → alarm 없어도 critical
+            "낙상:False(95%),심박:68,호흡:14,환경:speech,소견:낙상위험(95%),긴급키워드\n"
+            '->{"risk_score":0.9,"risk_level":"critical","reason":"낙상위험+긴급키워드"}\n\n'
+            f"[현재] 낙상:{fall_detected}({fall_score:.0%}),심박:{hr:.0f},호흡:{rr:.0f},"
+            f"환경:{env_label},소견:{findings_str}{ctx_note}\n"
+            "->"
+        )
     
     def _extract_risk_score(self, response_text):
         """
@@ -355,7 +347,7 @@ class QwenLogic:
             if start < 0 or end < start:
                 return None
             obj = json.loads(response_text[start:end + 1])
-            score = self._safe_float(obj.get("risk_score"), default=-1.0)
+            score = _safe_float(obj.get("risk_score"), default=-1.0)
             if score < 0.0:
                 return None
             score = float(np.clip(score, 0.0, 1.0))
@@ -365,31 +357,197 @@ class QwenLogic:
             return {
                 "risk_score": score,
                 "risk_level": level,
-                "is_outlier": bool(obj.get("is_outlier", False)),
-                "correlated_with_history": bool(obj.get("correlated_with_history", False)),
+                "is_outlier": False,
+                "correlated_with_history": False,
                 "reason": str(obj.get("reason", "")).strip(),
             }
         except Exception:
             return None
     
+    def _build_prefill_feed(self, input_ids, attention_mask):
+        seq_len = input_ids.shape[1]
+        position_ids = np.arange(seq_len, dtype=np.int64).reshape(1, -1)
+        valid = {inp.name for inp in self.session.get_inputs()}
+        feed = {}
+        if "input_ids" in valid:
+            feed["input_ids"] = input_ids
+        if "attention_mask" in valid:
+            feed["attention_mask"] = attention_mask
+        if "position_ids" in valid:
+            feed["position_ids"] = position_ids
+        return feed
+
+    def _get_kv_config(self):
+        """config.json에서 num_layers, num_kv_heads, head_dim 읽기."""
+        if self._model_dir:
+            cfg_path = os.path.join(self._model_dir, "config.json")
+            if os.path.exists(cfg_path):
+                try:
+                    with open(cfg_path) as f:
+                        cfg = json.load(f)
+                    num_layers = int(cfg.get("num_hidden_layers", 24))
+                    num_heads = int(cfg.get("num_attention_heads", 14))
+                    num_kv_heads = int(cfg.get("num_key_value_heads", num_heads))
+                    hidden_size = int(cfg.get("hidden_size", 896))
+                    head_dim = hidden_size // num_heads
+                    return num_layers, num_kv_heads, head_dim
+                except Exception:
+                    pass
+        return 24, 2, 64  # Qwen2-0.5B defaults
+
+    def _generate_merged_kv(self, input_ids, attention_mask):
+        """optimum 2.x merged 형식: prefill + decode를 단일 session으로 처리.
+
+        prefill: past_key_values = empty [1, kv_heads, 0, head_dim]
+        decode: past_key_values = 직전 present 출력
+        """
+        num_layers, num_kv_heads, head_dim = self._get_kv_config()
+        in_names = {inp.name for inp in self.session.get_inputs()}
+
+        # 빈 past KV (prefill용)
+        past_kv = {
+            f"past_key_values.{i}.{t}": np.zeros((1, num_kv_heads, 0, head_dim), dtype=np.float32)
+            for i in range(num_layers)
+            for t in ("key", "value")
+        }
+
+        cur_ids = input_ids  # [1, seq_len]
+        past_len = 0
+        generated = []
+
+        for _ in range(self.max_new_tokens):
+            cur_len = cur_ids.shape[1]
+            pos_ids = np.arange(past_len, past_len + cur_len, dtype=np.int64).reshape(1, -1)
+            cur_attn = np.ones((1, past_len + cur_len), dtype=np.int64)
+
+            feed = {}
+            if "input_ids" in in_names:
+                feed["input_ids"] = cur_ids
+            if "attention_mask" in in_names:
+                feed["attention_mask"] = cur_attn
+            if "position_ids" in in_names:
+                feed["position_ids"] = pos_ids
+            feed.update(past_kv)
+
+            outputs = self.session.run(None, feed)
+            out_names = [o.name for o in self.session.get_outputs()]
+            out_dict = {name: outputs[i] for i, name in enumerate(out_names)}
+
+            next_token = int(np.argmax(out_dict["logits"][0, -1, :]))
+            generated.append(next_token)
+
+            # present.i.key/value → past_key_values.i.key/value
+            past_kv = {
+                k.replace("present.", "past_key_values."): v
+                for k, v in out_dict.items() if k != "logits"
+            }
+            past_len += cur_len
+            cur_ids = np.array([[next_token]], dtype=np.int64)
+
+            if self.tokenizer.eos_token_id and next_token == self.tokenizer.eos_token_id:
+                break
+
+        return self.tokenizer.decode(generated, skip_special_tokens=True).strip() or None
+
+    def _generate_full_seq(self, input_ids, attention_mask):
+        """KV 캐시 없이 매 스텝 전체 시퀀스 재계산 (model_with_past 없을 때 폴백)."""
+        generated = []
+        for _ in range(self.max_new_tokens):
+            feed = self._build_prefill_feed(input_ids, attention_mask)
+            outputs = self.session.run(None, feed)
+            next_token_id = int(np.argmax(outputs[0][0, -1, :]))
+            generated.append(next_token_id)
+            input_ids = np.concatenate(
+                [input_ids, np.array([[next_token_id]], dtype=np.int64)], axis=1
+            )
+            attention_mask = np.concatenate(
+                [attention_mask, np.ones((1, 1), dtype=np.int64)], axis=1
+            )
+            if self.tokenizer.eos_token_id is not None and next_token_id == self.tokenizer.eos_token_id:
+                break
+        response = self.tokenizer.decode(generated, skip_special_tokens=True).strip()
+        return response if response else None
+
+    def _generate_with_past(self, input_ids, attention_mask):
+        """decoder_with_past KV 캐시 방식: prefill 1회 + 스텝마다 단일 토큰 추론."""
+        # Prefill: 전체 프롬프트 → logits + present KV
+        feed = self._build_prefill_feed(input_ids, attention_mask)
+        prefill_out = self.session.run(None, feed)
+        out_names = [o.name for o in self.session.get_outputs()]
+
+        next_token_id = int(np.argmax(prefill_out[0][0, -1, :]))
+        generated = [next_token_id]
+
+        # present.X.key/value 딕셔너리
+        present_kv = {name: prefill_out[i] for i, name in enumerate(out_names) if name != "logits"}
+
+        if self.tokenizer.eos_token_id and next_token_id == self.tokenizer.eos_token_id:
+            return self.tokenizer.decode(generated, skip_special_tokens=True).strip() or None
+
+        with_past_in_names = {inp.name for inp in self.session_with_past.get_inputs()}
+        with_past_out_names = [o.name for o in self.session_with_past.get_outputs()]
+        past_seq_len = input_ids.shape[1]
+
+        for _ in range(self.max_new_tokens - 1):
+            total_len = past_seq_len + len(generated)
+            step_feed = {}
+            if "input_ids" in with_past_in_names:
+                step_feed["input_ids"] = np.array([[next_token_id]], dtype=np.int64)
+            if "attention_mask" in with_past_in_names:
+                step_feed["attention_mask"] = np.ones((1, total_len), dtype=np.int64)
+            if "position_ids" in with_past_in_names:
+                step_feed["position_ids"] = np.array([[total_len - 1]], dtype=np.int64)
+            # present.X.key → past_key_values.X.key 매핑
+            for inp_name in with_past_in_names:
+                if inp_name in step_feed:
+                    continue
+                present_name = inp_name.replace("past_key_values", "present")
+                if present_name in present_kv:
+                    step_feed[inp_name] = present_kv[present_name]
+
+            step_out = self.session_with_past.run(None, step_feed)
+            next_token_id = int(np.argmax(step_out[0][0, -1, :]))
+            generated.append(next_token_id)
+
+            # present KV 갱신
+            present_kv = {name: step_out[i] for i, name in enumerate(with_past_out_names) if name != "logits"}
+
+            if self.tokenizer.eos_token_id and next_token_id == self.tokenizer.eos_token_id:
+                break
+
+        response = self.tokenizer.decode(generated, skip_special_tokens=True).strip()
+        return response if response else None
+
     def _evaluate_with_qwen(self, prompt_text):
-        """
-        Qwen ONNX 모델을 사용한 응답 생성 (간단한 버전)
-        
-        참고: 실제 LLM 추론은 복잡하므로, 여기서는 규칙 기반 폴백 사용
-        """
         if not self.session or not self.tokenizer:
             return None
-        
         try:
-            # 토크나이징
-            inputs = self.tokenizer(
-                prompt_text,
-                return_tensors="np",
-                truncation=True,
-                max_length=512
+            system_content = (
+                "독거인 안전 모니터링 AI. JSON만 출력.\n"
+                '{"risk_score":float,"risk_level":"normal|warning|critical","reason":"str"}'
             )
 
+            if hasattr(self.tokenizer, "apply_chat_template"):
+                messages = [
+                    {"role": "system", "content": system_content},
+                    {"role": "user", "content": prompt_text},
+                ]
+                formatted = self.tokenizer.apply_chat_template(
+                    messages, tokenize=False, add_generation_prompt=True
+                )
+            else:
+                formatted = (
+                    f"<|im_start|>system\n{system_content}<|im_end|>\n"
+                    f"<|im_start|>user\n{prompt_text}<|im_end|>\n"
+                    f"<|im_start|>assistant\n"
+                )
+
+            # JSON prefix forcing: { 를 입력에 추가해 모델이 JSON으로 시작하도록 강제
+            formatted += "{"
+
+            inputs = self.tokenizer(
+                formatted, return_tensors="np", truncation=True, max_length=640
+            )
             input_ids = inputs["input_ids"].astype(np.int64)
             attention_mask = inputs.get("attention_mask")
             if attention_mask is None:
@@ -397,43 +555,17 @@ class QwenLogic:
             else:
                 attention_mask = attention_mask.astype(np.int64)
 
-            # 짧은 greedy 디코딩으로 실제 SLLM 응답을 생성
-            generated_tokens = []
-            max_new_tokens = self.max_new_tokens
+            if self._is_merged_kv:
+                raw = self._generate_merged_kv(input_ids, attention_mask)
+            elif self.session_with_past is not None:
+                raw = self._generate_with_past(input_ids, attention_mask)
+            else:
+                raw = self._generate_full_seq(input_ids, attention_mask)
 
-            for _ in range(max_new_tokens):
-                seq_len = input_ids.shape[1]
-                position_ids = np.arange(seq_len, dtype=np.int64).reshape(1, -1)
-                if position_ids.shape[0] != input_ids.shape[0]:
-                    position_ids = np.repeat(position_ids, input_ids.shape[0], axis=0)
-
-                feed = {}
-                for inp in self.session.get_inputs():
-                    if inp.name == "input_ids":
-                        feed[inp.name] = input_ids
-                    elif inp.name == "attention_mask":
-                        feed[inp.name] = attention_mask
-                    elif inp.name == "position_ids":
-                        feed[inp.name] = position_ids
-
-                outputs = self.session.run(None, feed)
-                logits = outputs[0]
-                next_token_id = int(np.argmax(logits[0, -1, :]))
-                generated_tokens.append(next_token_id)
-
-                next_token_arr = np.array([[next_token_id]], dtype=np.int64)
-                input_ids = np.concatenate([input_ids, next_token_arr], axis=1)
-                attention_mask = np.concatenate(
-                    [attention_mask, np.ones((attention_mask.shape[0], 1), dtype=np.int64)],
-                    axis=1,
-                )
-
-                if self.tokenizer.eos_token_id is not None and next_token_id == int(self.tokenizer.eos_token_id):
-                    break
-
-            response = self.tokenizer.decode(generated_tokens, skip_special_tokens=True).strip()
-            return response if response else None
-            
+            if not raw:
+                return None
+            # 모델이 { 를 중복 생성했을 경우 정규화
+            return "{" + raw.lstrip("{")
         except Exception as e:
             _LOGGER.error("qwen_infer_failed error=%s", e)
             return None
@@ -449,30 +581,13 @@ class QwenLogic:
         
         risk = 0.0
 
-        def _as_float(value, default=0.0):
-            try:
-                if isinstance(value, dict):
-                    for key in ("value", "score", "mean", "avg"):
-                        if key in value:
-                            return float(value[key])
-                    return default
-                if isinstance(value, (list, tuple)):
-                    if not value:
-                        return default
-                    return float(value[0])
-                return float(value)
-            except Exception:
-                return default
-        
-        # 낙상 감지: 매우 높은 위험
         if fall.get("fall_detected", False):
             risk = max(risk, 0.9)
         else:
-            risk += _as_float(fall.get("fall_score", 0.0), 0.0) * 0.3
-        
-        # 생체신호 이상: 중간~높은 위험
-        hr = _as_float(vital.get("heart_rate", 70.0), 70.0)
-        rr = _as_float(vital.get("breathing_rate", 16.0), 16.0)
+            risk += _safe_float(fall.get("fall_score", 0.0), 0.0) * 0.3
+
+        hr = _safe_float(vital.get("heart_rate", 70.0), 70.0)
+        rr = _safe_float(vital.get("breathing_rate", 16.0), 16.0)
         
         if hr < 50 or hr > 120 or rr < 10 or rr > 30:
             risk = max(risk, 0.75)
@@ -492,77 +607,16 @@ class QwenLogic:
         return float(np.clip(risk, 0.0, 1.0))
     
     def _apply_context_window(self, risk_score, context_window):
-        """
-        시간 시리즈 맥락 적용
-        
-        최근 연속 경고/긴급 상태를 고려하여 위험도 조정
-        """
-        if not context_window:
-            return risk_score
-        
-        critical_count = int(context_window.get("recent_critical_count", 0))
-        warning_count = int(context_window.get("recent_warning_count", 0))
-        
-        # 최근 긴급 상태가 연속이면 높음
-        if critical_count > 1:
-            risk_score = max(risk_score, 0.9)
-        elif critical_count > 0:
-            risk_score = max(risk_score, 0.85)
-        
-        # 최근 경고가 3번 이상 연속이면 위험도 상향
-        if warning_count >= 3:
-            risk_score = min(1.0, risk_score + 0.1)
-        
-        return float(np.clip(risk_score, 0.0, 1.0))
+        return apply_context_window(risk_score, context_window)
 
     def _apply_hourly_fallback_weight(self, risk_score, hourly_context, expert_results):
         """Qwen 폴백 경로에서 1시간 시계열 맥락을 더 강하게 반영한다."""
-        if not hourly_context:
-            return float(np.clip(risk_score, 0.0, 1.0))
-
-        warning_count = int(hourly_context.get("warning_count", 0))
-        critical_count = int(hourly_context.get("critical_count", 0))
-        speech_samples = hourly_context.get("speech_samples", [])
-
-        weighted = float(risk_score)
-        if warning_count >= 3:
-            weighted *= 1.2
-        if critical_count >= 1:
-            weighted *= 1.1
-
-        # 과거 발화 이력이 있고 현재도 음성 위험 키워드가 있으면 추가 가중
-        speech = expert_results.get("speech_ko", {}) if isinstance(expert_results, dict) else {}
-        transcript = str(speech.get("transcript_ko", "")).strip()
-        if speech_samples and transcript:
-            keywords = ("살려", "도와", "응급", "위험", "119", "불", "화재")
-            if any(k in transcript for k in keywords):
-                weighted += 0.08
-
-        return float(np.clip(weighted, 0.0, 1.0))
+        return apply_hourly_fallback_weight(risk_score, hourly_context, expert_results)
 
     def _apply_feedback_adjustment(self, risk_score):
-        if self.redis_client is None:
-            return float(np.clip(risk_score, 0.0, 1.0))
-
-        try:
-            raw = self.redis_client.get(self.feedback_topic_key)
-            if not raw:
-                return float(np.clip(risk_score, 0.0, 1.0))
-            if isinstance(raw, bytes):
-                raw = raw.decode("utf-8", errors="ignore")
-            payload = json.loads(raw)
-        except Exception:
-            return float(np.clip(risk_score, 0.0, 1.0))
-
-        feedback = str(payload.get("feedback", "")).lower().strip()
-        delta = self._safe_float(payload.get("delta"), default=0.0)
-        if delta == 0.0:
-            if feedback in {"up", "missed_alert", "positive"}:
-                delta = 0.08
-            elif feedback in {"down", "false_alarm", "negative"}:
-                delta = -0.08
-        adjusted = float(np.clip(risk_score + delta, 0.0, 1.0))
-        return adjusted
+        return apply_feedback_adjustment(
+            risk_score, self.redis_client, self.feedback_topic_key
+        )
     
     def evaluate(self, expert_results, context_window=None):
         """
@@ -622,16 +676,11 @@ class QwenLogic:
         risk_score = self._apply_feedback_adjustment(risk_score)
         
         # 위험 레벨 분류
-        if risk_score >= 0.85:
-            level = "critical"
-        elif risk_score >= 0.6:
-            level = "warning"
-        else:
-            level = "normal"
+        risk_score, level, emergency = classify_score(risk_score)
         
         # 응답 구성
         result = {
-            "emergency": risk_score >= 0.6,
+            "emergency": emergency,
             "risk_level": level,
             "risk_score": round(risk_score, 4),
             "experts": expert_results,
@@ -647,8 +696,43 @@ class QwenLogic:
             if parsed_response.get("reason"):
                 result["qwen_reason"] = parsed_response["reason"]
             result["risk_level"] = parsed_response["risk_level"]
-        
+
         if qwen_response:
             result["qwen_response"] = qwen_response
-        
+
+        # env_label이 alarm/impact가 아닌데 reason에 "알람" 포함 시 제거 (0.5B 할루시네이션 방지)
+        _env_so = (expert_results or {}).get("env_sound") or {}
+        _env_l = str(_env_so.get("env_sound_label") or _env_so.get("label") or "")
+        if _env_l not in {"alarm", "impact"} and result.get("qwen_reason"):
+            result["qwen_reason"] = re.sub(r"\+?알람", "", result["qwen_reason"]).strip("+").strip()
+
+        # vital 극한값(HR<=35 or >=130 / RR<=4 or >=35)일 때 Qwen "normal" 다운그레이드 방지
+        # emergency_score가 vital_bypass로 에스컬레이션한 케이스를 Qwen이 되돌리지 않도록 함
+        _vital = (expert_results or {}).get("vital") or {}
+        _hr = float(_vital.get("heart_rate", 0) or 0)
+        _rr = float(_vital.get("breathing_rate", 0) or 0)
+        _vital_crisis = (0 < _hr <= 35) or _hr >= 130 or (0 < _rr <= 4) or _rr >= 35
+        if _vital_crisis:
+            # ① risk_level 교정: normal → warning 에스컬레이션
+            if result.get("risk_level") == "normal":
+                result["risk_level"] = "warning"
+                result["risk_score"] = max(result.get("risk_score", 0.0), 0.65)
+                result["vital_override"] = True
+
+            # ② reason 교정: vital 수치가 누락됐으면 항상 보정
+            _vr_parts = []
+            if 0 < _hr <= 35 or _hr >= 130:
+                _vr_parts.append(f"심박위기(hr={_hr:.0f})")
+            if 0 < _rr <= 4 or _rr >= 35:
+                _vr_parts.append(f"호흡위기(rr={_rr:.0f})")
+            _cur_reason = result.get("qwen_reason", "").strip()
+            if _vr_parts:
+                if _cur_reason in ("정상", "", "normal"):
+                    result["qwen_reason"] = "+".join(_vr_parts)
+                    result["vital_override"] = True
+                elif not any(p.split("(")[1].rstrip(")") in _cur_reason
+                             for p in _vr_parts if "(" in p):
+                    result["qwen_reason"] = _cur_reason + "+" + "+".join(_vr_parts)
+                    result["vital_override"] = True
+
         return result

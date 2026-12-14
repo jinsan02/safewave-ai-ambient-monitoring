@@ -3,6 +3,7 @@ volumes/data/**
 volumes/logs/**
 volumes/models/**
 volumes/mosquitto/**
+volumes/ha_config/**
 !volumes/models/.gitkeep
 !volumes/logs/.gitkeep
 api/auth/firebase_key.json
@@ -12,8 +13,22 @@ __pycache__/
 *.pyc
 *.pyo
 .venv/
+.venv-onnx/
+/m4_artifacts/
+.pytest_cache/
 *_log.txt
 *.log
+
+docs/
+!docs/
+docs/*
+!docs/validation_status.md
+data/
+reports/
+
+# 팀원 인계 산출물 (모델 가중치 + 인계 문서)
+# 위의 *.onnx / docs/* 규칙을 덮어쓴다. handoff/ 아래만 예외다.
+!handoff/**
 
 # Claude Code
 CLAUDE.md
